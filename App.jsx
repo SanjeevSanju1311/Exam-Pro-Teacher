@@ -7,15 +7,12 @@ import TeacherAnalytics from "./views/TeacherAnalytics";
 import Navbar from "./components/Navbar";
 
 const App = () => {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => Storage.getCurrentUser());
   const [view, setView] = useState("dashboard");
   const [selectedExam, setSelectedExam] = useState(null);
   const [attempts, setAttempts] = useState([]);
 
   useEffect(() => {
-    const savedUser = Storage.getCurrentUser();
-    if (savedUser) setUser(savedUser);
-    
     const fetchData = async () => {
       const data = await Storage.getAttempts();
       setAttempts(data);
