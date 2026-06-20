@@ -1,0 +1,367 @@
+import { useMemo, useState, useEffect } from "react";
+import { Storage } from "../storage";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { ArrowLeft, Users, Target, Clock, AlertTriangle, TrendingUp, HelpCircle, CheckCircle, Save, X } from "lucide-react";
+const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack }) => {
+  const [exam, setExam] = useState(initialExam);
+  const [attempts, setAttempts] = useState(initialAttempts);
+  const [selectedAttempt, setSelectedAttempt] = useState(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const exams = await Storage.getExams();
+      const current = exams.find(e => e.id === initialExam.id);
+      if (current) setExam(current);
+      setAttempts(await Storage.getAttempts(initialExam.id));
+    };
+    const timer = setInterval(fetchData, 5000);
+    return () => clearInterval(timer);
+  }, [initialExam.id]);
+  const [editableMarks, setEditableMarks] = useState({});
+  const [isPublishing, setIsPublishing] = useState(false);
+  useEffect(() => {
+    if (selectedAttempt) {
+      setEditableMarks(selectedAttempt.questionMarks || {});
+    }
+  }, [selectedAttempt]);
+  const handlePublishResults = async () => {
+    setIsPublishing(true);
+    await Storage.updateExam(exam.id, { resultsPublished: !exam.resultsPublished });
+    setExam({ ...exam, resultsPublished: !exam.resultsPublished });
+    setIsPublishing(false);
+  };
+  const handleSaveMarks = async () => {
+    if (!selectedAttempt) return;
+    const newScore = Object.values(editableMarks).reduce((a, b) => a + b, 0);
+    await Storage.updateAttempt(selectedAttempt.id, { questionMarks: editableMarks, score: newScore });
+    alert("Marks updated successfully!");
+    setAttempts(await Storage.getAttempts(exam.id));
+    setSelectedAttempt(null);
+  };
+  const renderAnswer = (q, ans) => {
+    if (ans === void 0 || ans === "") return <span className="text-slate-400 italic">No Answer</span>;
+    if (q.type === "MCQ" || q.type === "DROPDOWN") {
+      return <span>{q.options[ans] || "Invalid Option"}</span>;
+    }
+    if (q.type === "CHECKBOXES") {
+      const indices = ans;
+      return <span>{indices.map((i) => q.options[i]).join(", ")}</span>;
+    }
+    return <span>{ans.toString()}</span>;
+  };
+  const stats = useMemo(() => {
+    if (attempts.length === 0) return null;
+    const totalScores = attempts.reduce((acc, a) => acc + a.score, 0);
+    const avgScore = totalScores / attempts.length;
+    const scores = attempts.map((a) => a.score);
+    const maxScoreVal = Math.max(...scores);
+    const minScoreVal = Math.min(...scores);
+    const passThreshold = exam.questions.reduce((acc, q) => acc + q.marks, 0) * 0.4;
+    const passCount = attempts.filter((a) => a.score >= passThreshold).length;
+    const failCount = attempts.length - passCount;
+    const durations = attempts.map((a) => {
+      const start = new Date(a.startTime).getTime();
+      const end = new Date(a.endTime).getTime();
+      return (end - start) / 1e3;
+    });
+    const avgTime = durations.reduce((acc, d) => acc + d, 0) / durations.length;
+    const qStats = exam.questions.map((q, index) => {
+      const attemptedQ = attempts.filter((a) => a.answers[q.id] !== void 0);
+      const correctOnes = attemptedQ.filter((a) => {
+        if (q.type === "CHECKBOXES") {
+          const correct = q.correctOptionsIndices || [];
+          const selected = a.answers[q.id] || [];
+          return correct.length === selected.length && correct.every((v) => selected.includes(v));
+        } else if (q.type === "MCQ" || q.type === "DROPDOWN" || !q.type) {
+          return a.answers[q.id] === q.correctOptionIndex;
+        }
+        return a.questionMarks && a.questionMarks[q.id] && a.questionMarks[q.id] > 0;
+      });
+      return {
+        id: q.id,
+        qLabel: `Question ${index + 1}`,
+        text: q.text,
+        correctCount: correctOnes.length,
+        wrongCount: attemptedQ.length - correctOnes.length,
+        successRate: correctOnes.length / (attemptedQ.length || 1) * 100
+      };
+    });
+    const mostCorrectQ = [...qStats].sort((a, b) => b.correctCount - a.correctCount)[0];
+    const mostWrongQ = [...qStats].sort((a, b) => b.wrongCount - a.wrongCount)[0];
+    return {
+      avgScore,
+      maxScoreVal,
+      minScoreVal,
+      passCount,
+      failCount,
+      avgTime,
+      minTime: Math.min(...durations),
+      maxTime: Math.max(...durations),
+      mostCorrectQ,
+      mostWrongQ,
+      qStats
+    };
+  }, [attempts, exam]);
+  if (!stats) {
+    return <div className="text-center py-20">
+        <Users className="h-12 w-12 text-slate-300 mx-auto mb-4" />
+        <h2 className="text-2xl font-bold text-slate-900">No attempts yet</h2>
+        <p className="text-slate-500 mt-2">Wait for students to participate to see insights.</p>
+        <button onClick={onBack} className="mt-8 text-indigo-600 font-bold flex items-center justify-center mx-auto">
+          <ArrowLeft className="h-4 w-4 mr-2" /> Back to dashboard
+        </button>
+      </div>;
+  }
+  const pieData = [
+    { name: "Passed", value: stats.passCount, color: "#10b981" },
+    { name: "Failed", value: stats.failCount, color: "#f43f5e" }
+  ];
+  return <div className="space-y-10 pb-20">
+      <div className="flex items-center justify-between">
+        <div>
+          <button onClick={onBack} className="flex items-center text-slate-500 hover:text-slate-900 mb-4 transition-colors">
+            <ArrowLeft className="h-4 w-4 mr-2" /> Back to Dashboard
+          </button>
+          <h1 className="text-3xl font-bold text-slate-900">Analytics: {exam.title}</h1>
+          <p className="text-slate-500">Comprehensive overview of student performance</p>
+        </div>
+        <button
+    onClick={handlePublishResults}
+    disabled={isPublishing}
+    className={`px-6 py-3 rounded-xl font-bold text-white transition-all shadow-md ${exam.resultsPublished ? "bg-red-500 hover:bg-red-600" : "bg-indigo-600 hover:bg-indigo-700"}`}
+  >
+          {isPublishing ? "Processing..." : exam.resultsPublished ? "Unpublish Results" : "Publish Results"}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><Users className="h-5 w-5" /></div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Attendance</span>
+          </div>
+          <p className="text-3xl font-black text-slate-900">{attempts.length}</p>
+          <p className="text-sm text-slate-400 mt-1">Students Participated</p>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-2 bg-green-50 text-green-600 rounded-lg"><Target className="h-5 w-5" /></div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Average Score</span>
+          </div>
+          <p className="text-3xl font-black text-slate-900">{stats.avgScore.toFixed(1)}</p>
+          <p className="text-sm text-slate-400 mt-1">Overall Performance</p>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-2 bg-amber-50 text-amber-600 rounded-lg"><Clock className="h-5 w-5" /></div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Avg Time</span>
+          </div>
+          <p className="text-3xl font-black text-slate-900">{(stats.avgTime / 60).toFixed(1)} <span className="text-sm font-normal">min</span></p>
+          <p className="text-sm text-slate-400 mt-1">Completion Speed</p>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-2 bg-red-50 text-red-600 rounded-lg"><AlertTriangle className="h-5 w-5" /></div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Violations</span>
+          </div>
+          <p className="text-3xl font-black text-slate-900">{attempts.reduce((acc, a) => acc + a.tabSwitchCount, 0)}</p>
+          <p className="text-sm text-slate-400 mt-1">Total Tab Switches Detected</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
+          <h3 className="text-lg font-bold text-slate-900 mb-8 flex items-center">
+            <TrendingUp className="h-5 w-5 mr-2 text-indigo-600" /> Score Distribution
+          </h3>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.qStats}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="qLabel" hide />
+                <YAxis />
+                <Tooltip contentStyle={{ backgroundColor: "#fff", borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }} />
+                <Bar dataKey="correctCount" fill="#4f46e5" radius={[4, 4, 0, 0]} name="Correct Answers" />
+                <Bar dataKey="wrongCount" fill="#94a3b8" radius={[4, 4, 0, 0]} name="Wrong Answers" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm flex flex-col">
+          <h3 className="text-lg font-bold text-slate-900 mb-8 flex items-center">
+            <CheckCircle className="h-5 w-5 mr-2 text-green-600" /> Pass vs Fail
+          </h3>
+          <div className="flex-grow flex items-center justify-center">
+            <ResponsiveContainer width="100%" height={250}>
+              <PieChart>
+                <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                  {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="grid grid-cols-2 gap-4 mt-4">
+            <div className="text-center">
+              <p className="text-2xl font-black text-green-600">{stats.passCount}</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Passed</p>
+            </div>
+            <div className="text-center">
+              <p className="text-2xl font-black text-red-500">{stats.failCount}</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Failed</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+
+      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+          <h3 className="text-lg font-bold text-slate-900">Participant Records</h3>
+          <span className="text-xs font-bold text-slate-400 bg-white px-3 py-1 rounded-full border border-slate-100">{attempts.length} Total</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50 text-slate-500 uppercase text-[10px] font-black tracking-widest border-b border-slate-100">
+                <th className="px-8 py-4">Student</th>
+                <th className="px-8 py-4">Roll No</th>
+                <th className="px-8 py-4">Score</th>
+                <th className="px-8 py-4">Pace</th>
+                <th className="px-8 py-4">Violations (Tabs)</th>
+                <th className="px-8 py-4">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {attempts.map((a) => {
+    const passThreshold = exam.questions.reduce((acc, q) => acc + q.marks, 0) * 0.4;
+    const passed = a.score >= passThreshold;
+    const duration = (new Date(a.endTime).getTime() - new Date(a.startTime).getTime()) / 6e4;
+    return <tr
+      key={a.id}
+      onClick={() => setSelectedAttempt(a)}
+      className="hover:bg-indigo-50/50 transition-colors cursor-pointer group"
+    >
+                    <td className="px-8 py-4 font-bold text-slate-700 group-hover:text-indigo-700">{a.studentName}</td>
+                    <td className="px-8 py-4 text-slate-500 font-mono text-sm">{a.rollNo}</td>
+                    <td className="px-8 py-4">
+                      <span className={`font-black ${passed ? "text-green-600" : "text-red-500"}`}>
+                        {a.score}
+                      </span>
+                      <span className="text-slate-300 ml-1">/ {a.maxScore}</span>
+                    </td>
+                    <td className="px-8 py-4 text-slate-500 text-sm">{duration.toFixed(1)} min</td>
+                    <td className="px-8 py-4">
+                      <span className={`font-bold ${a.tabSwitchCount > 0 ? "text-red-500" : "text-slate-500"}`}>
+                        {a.tabSwitchCount}
+                      </span>
+                    </td>
+                    <td className="px-8 py-4">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${passed ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                        {passed ? "Passed" : "Failed"}
+                      </span>
+                    </td>
+                  </tr>;
+  })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selectedAttempt && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-4xl w-full flex flex-col max-h-[90vh] shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-3xl">
+              <div>
+                <h3 className="text-xl font-bold text-slate-900">Review Submission: {selectedAttempt.studentName}</h3>
+                <p className="text-sm text-slate-500 font-mono mt-1">Roll No: {selectedAttempt.rollNo} | Score: {Object.values(editableMarks).reduce((a, b) => a + b, 0)} / {selectedAttempt.maxScore}</p>
+                <div className="mt-4 grid grid-cols-3 gap-4 text-xs">
+                  <div className="bg-white p-2 rounded border border-slate-200">
+                    <span className="font-bold text-slate-400 block uppercase">Started</span>
+                    <span className="font-semibold">{new Date(selectedAttempt.startTime).toLocaleTimeString()}</span>
+                  </div>
+                  <div className="bg-white p-2 rounded border border-slate-200">
+                    <span className="font-bold text-slate-400 block uppercase">Completed</span>
+                    <span className="font-semibold">{new Date(selectedAttempt.endTime).toLocaleTimeString()}</span>
+                  </div>
+                  <div className="bg-white p-2 rounded border border-slate-200">
+                    <span className="font-bold text-slate-400 block uppercase">Total Time</span>
+                    <span className="font-semibold">{((new Date(selectedAttempt.endTime).getTime() - new Date(selectedAttempt.startTime).getTime()) / 60000).toFixed(1)} min</span>
+                  </div>
+                </div>
+              </div>
+              <button onClick={() => setSelectedAttempt(null)} className="p-2 hover:bg-slate-200 rounded-full transition-colors">
+                <X className="h-5 w-5 text-slate-500" />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto flex-grow space-y-6">
+              {exam.questions.map((q, idx) => {
+    const isSubjective = q.type === "SHORT_ANSWER" || q.type === "LONG_ANSWER";
+    return <div key={q.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-6">
+                    <div className="flex justify-between items-start mb-4">
+                      <p className="font-bold text-slate-800 text-lg"><span className="text-indigo-600 mr-2">Q{idx + 1}.</span>{q.text}</p>
+                      <div className="flex items-center space-x-3">
+                        {selectedAttempt.timeSpent && selectedAttempt.timeSpent[q.id] && (
+                          <div className="bg-slate-100 text-slate-500 px-3 py-1 rounded-lg text-xs font-bold border border-slate-200 flex items-center">
+                            <Clock className="h-3 w-3 mr-1" />
+                            {selectedAttempt.timeSpent[q.id].toFixed(1)}s spent
+                          </div>
+                        )}
+                        <div className="bg-white border border-slate-200 px-3 py-1 rounded-lg shadow-sm flex items-center space-x-2 shrink-0">
+                          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Marks:</span>
+                        <input
+      type="number"
+      value={editableMarks[q.id] !== void 0 ? editableMarks[q.id] : 0}
+      onChange={(e) => setEditableMarks({ ...editableMarks, [q.id]: parseFloat(e.target.value) || 0 })}
+      className="w-16 font-black text-indigo-600 outline-none text-right bg-transparent"
+    />
+                        <span className="text-slate-400 font-bold">/ {q.marks}</span>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-4">
+                      <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Student's Answer</p>
+                        <div className="text-slate-700 font-medium">
+                          {renderAnswer(q, selectedAttempt.answers[q.id])}
+                        </div>
+                      </div>
+
+                      {isSubjective && q.correctAnswerText && <div className="bg-amber-50 p-4 rounded-xl border border-amber-100">
+                          <p className="text-[10px] font-bold text-amber-600 uppercase tracking-widest mb-2">Teacher's Reference</p>
+                          <p className="text-amber-900 font-medium">{q.correctAnswerText}</p>
+                        </div>}
+                    </div>
+                  </div>;
+  })}
+            </div>
+
+            <div className="p-6 border-t border-slate-100 flex justify-end bg-slate-50 rounded-b-3xl">
+              <button
+    onClick={() => setSelectedAttempt(null)}
+    className="px-6 py-2.5 rounded-xl font-bold text-slate-500 hover:bg-slate-200 transition-colors mr-3"
+  >
+                Cancel
+              </button>
+              <button
+    onClick={handleSaveMarks}
+    className="px-8 py-2.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md flex items-center"
+  >
+                <Save className="h-4 w-4 mr-2" />
+                Save Updates
+              </button>
+            </div>
+          </div>
+        </div>}
+    </div>;
+};
+var TeacherAnalytics_default = TeacherAnalytics;
+export {
+  TeacherAnalytics_default as default
+};
