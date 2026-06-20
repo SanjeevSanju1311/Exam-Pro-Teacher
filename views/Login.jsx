@@ -49,7 +49,7 @@ const Login = ({ onLogin }) => {
       </div>
       
       <p className="mt-8 text-slate-400 text-sm">
-        Powered by <span className="text-slate-600 font-medium">ExamPro Enterprise</span>
+        Developed by <span className="text-slate-600 font-medium">Sanjeev</span>
       </p>
     </div>
   );
