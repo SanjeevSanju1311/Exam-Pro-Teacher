@@ -73,52 +73,69 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
   };
   const stats = useMemo(() => {
     if (attempts.length === 0) return null;
-    const totalScores = attempts.reduce((acc, a) => acc + a.score, 0);
-    const avgScore = totalScores / attempts.length;
-    const scores = attempts.map((a) => a.score);
-    const maxScoreVal = Math.max(...scores);
-    const minScoreVal = Math.min(...scores);
-    const passThreshold = exam.questions.reduce((acc, q) => acc + q.marks, 0) * 0.4;
-    const passCount = attempts.filter((a) => a.score >= passThreshold).length;
-    const failCount = attempts.length - passCount;
-    const durations = attempts.map((a) => {
-      const start = new Date(a.startTime).getTime();
-      const end = new Date(a.endTime).getTime();
-      return (end - start) / 1e3;
-    });
-    const avgTime = durations.reduce((acc, d) => acc + d, 0) / durations.length;
-    const qStats = exam.questions.map((q, index) => {
-      const attemptedQ = attempts.filter((a) => a.answers[q.id] !== void 0);
-      const correctOnes = attemptedQ.filter((a) => {
-        if (q.type === "CHECKBOXES") {
-          const correct = q.correctOptionsIndices || [];
-          const selected = a.answers[q.id] || [];
-          return correct.length === selected.length && correct.every((v) => selected.includes(v));
-        } else if (q.type === "MCQ" || q.type === "DROPDOWN" || !q.type) {
-          return a.answers[q.id] === q.correctOptionIndex;
-        }
-        return a.questionMarks && a.questionMarks[q.id] && a.questionMarks[q.id] > 0;
+    const completedAttempts = attempts.filter((a) => a.status === "COMPLETED" || !a.status);
+    const inProgressAttempts = attempts.filter((a) => a.status === "IN_PROGRESS");
+    const totalEnrolled = attempts.length;
+
+    let avgScore = 0, maxScoreVal = 0, minScoreVal = 0, passCount = 0, failCount = 0;
+    let avgTime = 0, minTime = 0, maxTime = 0;
+    let mostCorrectQ = null, mostWrongQ = null, qStats = [];
+
+    if (completedAttempts.length > 0) {
+      const totalScores = completedAttempts.reduce((acc, a) => acc + a.score, 0);
+      avgScore = totalScores / completedAttempts.length;
+      const scores = completedAttempts.map((a) => a.score);
+      maxScoreVal = Math.max(...scores);
+      minScoreVal = Math.min(...scores);
+      const passThreshold = exam.questions.reduce((acc, q) => acc + q.marks, 0) * 0.4;
+      passCount = completedAttempts.filter((a) => a.score >= passThreshold).length;
+      failCount = completedAttempts.length - passCount;
+      const durations = completedAttempts.map((a) => {
+        const start = new Date(a.startTime).getTime();
+        const end = new Date(a.endTime).getTime();
+        return (end - start) / 1e3;
       });
-      return {
-        id: q.id,
-        qLabel: `Question ${index + 1}`,
-        text: q.text,
-        correctCount: correctOnes.length,
-        wrongCount: attemptedQ.length - correctOnes.length,
-        successRate: correctOnes.length / (attemptedQ.length || 1) * 100
-      };
-    });
-    const mostCorrectQ = [...qStats].sort((a, b) => b.correctCount - a.correctCount)[0];
-    const mostWrongQ = [...qStats].sort((a, b) => b.wrongCount - a.wrongCount)[0];
+      avgTime = durations.reduce((acc, d) => acc + d, 0) / durations.length;
+      minTime = Math.min(...durations);
+      maxTime = Math.max(...durations);
+      
+      qStats = exam.questions.map((q, index) => {
+        const attemptedQ = completedAttempts.filter((a) => a.answers && a.answers[q.id] !== void 0);
+        const correctOnes = attemptedQ.filter((a) => {
+          if (q.type === "CHECKBOXES") {
+            const correct = q.correctOptionsIndices || [];
+            const selected = a.answers[q.id] || [];
+            return correct.length === selected.length && correct.every((v) => selected.includes(v));
+          } else if (q.type === "MCQ" || q.type === "DROPDOWN" || !q.type) {
+            return a.answers[q.id] === q.correctOptionIndex;
+          }
+          return a.questionMarks && a.questionMarks[q.id] && a.questionMarks[q.id] > 0;
+        });
+        return {
+          id: q.id,
+          qLabel: `Question ${index + 1}`,
+          text: q.text,
+          correctCount: correctOnes.length,
+          wrongCount: attemptedQ.length - correctOnes.length,
+          successRate: correctOnes.length / (attemptedQ.length || 1) * 100
+        };
+      });
+      mostCorrectQ = [...qStats].sort((a, b) => b.correctCount - a.correctCount)[0];
+      mostWrongQ = [...qStats].sort((a, b) => b.wrongCount - a.wrongCount)[0];
+    }
+
     return {
+      totalEnrolled,
+      completedCount: completedAttempts.length,
+      inProgressCount: inProgressAttempts.length,
       avgScore,
       maxScoreVal,
       minScoreVal,
       passCount,
       failCount,
       avgTime,
-      minTime: Math.min(...durations),
-      maxTime: Math.max(...durations),
+      minTime,
+      maxTime,
       mostCorrectQ,
       mostWrongQ,
       qStats
@@ -162,8 +179,11 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
             <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><Users className="h-5 w-5" /></div>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Attendance</span>
           </div>
-          <p className="text-3xl font-black text-slate-900">{attempts.length}</p>
-          <p className="text-sm text-slate-400 mt-1">Students Participated</p>
+          <p className="text-3xl font-black text-slate-900">{stats.totalEnrolled}</p>
+          <div className="flex mt-2 space-x-3 text-xs font-bold">
+            <span className="text-green-600 bg-green-50 px-2 py-0.5 rounded">{stats.completedCount} Finished</span>
+            <span className="text-amber-600 bg-amber-50 px-2 py-0.5 rounded animate-pulse">{stats.inProgressCount} Live</span>
+          </div>
         </div>
 
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
@@ -261,9 +281,10 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
             </thead>
             <tbody className="divide-y divide-slate-100">
               {attempts.map((a) => {
+    const isLive = a.status === "IN_PROGRESS";
     const passThreshold = exam.questions.reduce((acc, q) => acc + q.marks, 0) * 0.4;
     const passed = a.score >= passThreshold;
-    const duration = (new Date(a.endTime).getTime() - new Date(a.startTime).getTime()) / 6e4;
+    const duration = isLive ? ((new Date().getTime() - new Date(a.startTime).getTime()) / 6e4) : ((new Date(a.endTime).getTime() - new Date(a.startTime).getTime()) / 6e4);
     return <tr
       key={a.id}
       onClick={() => setSelectedAttempt(a)}
@@ -272,21 +293,33 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
                     <td className="px-8 py-4 font-bold text-slate-700 group-hover:text-indigo-700">{a.studentName}</td>
                     <td className="px-8 py-4 text-slate-500 font-mono text-sm">{a.rollNo}</td>
                     <td className="px-8 py-4">
-                      <span className={`font-black ${passed ? "text-green-600" : "text-red-500"}`}>
-                        {a.score}
-                      </span>
-                      <span className="text-slate-300 ml-1">/ {a.maxScore}</span>
+                      {isLive ? (
+                        <span className="text-slate-400 italic font-medium">Pending</span>
+                      ) : (
+                        <>
+                          <span className={`font-black ${passed ? "text-green-600" : "text-red-500"}`}>
+                            {a.score}
+                          </span>
+                          <span className="text-slate-300 ml-1">/ {a.maxScore}</span>
+                        </>
+                      )}
                     </td>
                     <td className="px-8 py-4 text-slate-500 text-sm">{duration.toFixed(1)} min</td>
                     <td className="px-8 py-4">
-                      <span className={`font-bold ${a.tabSwitchCount > 0 ? "text-red-500" : "text-slate-500"}`}>
-                        {a.tabSwitchCount}
+                      <span className={`font-bold ${(a.violationsData?.length || a.tabSwitchCount) > 0 ? "text-red-500" : "text-slate-500"}`}>
+                        {a.violationsData?.length || a.tabSwitchCount}
                       </span>
                     </td>
                     <td className="px-8 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${passed ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-                        {passed ? "Passed" : "Failed"}
-                      </span>
+                      {isLive ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700 animate-pulse">
+                          Live
+                        </span>
+                      ) : (
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${passed ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                          {passed ? "Passed" : "Failed"}
+                        </span>
+                      )}
                     </td>
                   </tr>;
   })}
@@ -308,11 +341,11 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
                   </div>
                   <div className="bg-white p-2 rounded border border-slate-200">
                     <span className="font-bold text-slate-400 block uppercase">Completed</span>
-                    <span className="font-semibold">{new Date(selectedAttempt.endTime).toLocaleTimeString()}</span>
+                    <span className="font-semibold">{selectedAttempt.endTime ? new Date(selectedAttempt.endTime).toLocaleTimeString() : <span className="text-amber-500 italic animate-pulse">In Progress...</span>}</span>
                   </div>
                   <div className="bg-white p-2 rounded border border-slate-200">
                     <span className="font-bold text-slate-400 block uppercase">Total Time</span>
-                    <span className="font-semibold">{((new Date(selectedAttempt.endTime).getTime() - new Date(selectedAttempt.startTime).getTime()) / 60000).toFixed(1)} min</span>
+                    <span className="font-semibold">{selectedAttempt.endTime ? ((new Date(selectedAttempt.endTime).getTime() - new Date(selectedAttempt.startTime).getTime()) / 60000).toFixed(1) + " min" : <span className="text-amber-500 italic">Live</span>}</span>
                   </div>
                 </div>
               </div>
