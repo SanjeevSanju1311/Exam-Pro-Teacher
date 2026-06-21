@@ -10,6 +10,7 @@ const App = () => {
   const [user, setUser] = useState(() => Storage.getCurrentUser());
   const [view, setView] = useState("dashboard");
   const [selectedExam, setSelectedExam] = useState(null);
+  const [examToDuplicate, setExamToDuplicate] = useState(null);
   const [attempts, setAttempts] = useState([]);
 
   useEffect(() => {
@@ -44,7 +45,10 @@ const App = () => {
       <main className="max-w-7xl mx-auto px-4 py-8">
         {view === "dashboard" && (
           <TeacherDashboard
-            onCreateExam={() => setView("create-exam")}
+            onCreateExam={(initialData = null) => {
+              setExamToDuplicate(initialData);
+              setView("create-exam");
+            }}
             onViewAnalytics={(exam) => {
               setSelectedExam(exam);
               setView("analytics");
@@ -54,8 +58,15 @@ const App = () => {
 
         {view === "create-exam" && (
           <ExamCreator
-            onCancel={() => setView("dashboard")}
-            onSave={() => setView("dashboard")}
+            initialData={examToDuplicate}
+            onCancel={() => {
+              setExamToDuplicate(null);
+              setView("dashboard");
+            }}
+            onSave={() => {
+              setExamToDuplicate(null);
+              setView("dashboard");
+            }}
           />
         )}
 

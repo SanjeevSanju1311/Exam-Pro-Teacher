@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Storage } from "../storage";
 import { Save, Trash2, ArrowLeft, Settings2, HelpCircle, PlusCircle } from "lucide-react";
-const ExamCreator = ({ onCancel, onSave }) => {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [duration, setDuration] = useState(60);
-  const [departments, setDepartments] = useState(["ALL"]);
-  const [requirePasscode, setRequirePasscode] = useState(true);
-  const [passcode, setPasscode] = useState("");
-  const [questions, setQuestions] = useState([]);
+const ExamCreator = ({ onCancel, onSave, initialData }) => {
+  const [title, setTitle] = useState(initialData?.title || "");
+  const [description, setDescription] = useState(initialData?.description || "");
+  const [startTime, setStartTime] = useState(initialData?.startTime ? new Date(initialData.startTime).toISOString().slice(0, 16) : "");
+  const [duration, setDuration] = useState(initialData?.durationMinutes || 60);
+  const [passPercentage, setPassPercentage] = useState(initialData?.passPercentage || 40);
+  const [departments, setDepartments] = useState(initialData?.departments || ["ALL"]);
+  const [requirePasscode, setRequirePasscode] = useState(initialData ? initialData.requirePasscode : true);
+  const [passcode, setPasscode] = useState(initialData?.passcode || "");
+  const [questions, setQuestions] = useState(initialData?.questions || []);
   const [toastMessage, setToastMessage] = useState(null);
 
   const showToast = (message, type = "error") => {
@@ -62,16 +63,18 @@ const ExamCreator = ({ onCancel, onSave }) => {
       return;
     }
     const exam = {
-      id: Math.random().toString(36).substr(2, 9),
+      id: initialData?.id || Math.random().toString(36).substr(2, 9),
       title,
       description,
-      startTime,
-      durationMinutes: duration,
+      startTime: new Date(startTime).toISOString(),
+      durationMinutes: parseInt(duration, 10),
+      passPercentage: parseInt(passPercentage, 10),
       departments,
       requirePasscode,
       passcode: requirePasscode ? passcode.trim() : "",
       questions,
-      creatorId: Storage.getCurrentUser()?.id || "anonymous"
+      creatorId: Storage.getCurrentUser()?.id || "anonymous",
+      createdAt: initialData?.createdAt || new Date().toISOString()
     };
     await Storage.saveExam(exam);
     onSave();
@@ -82,7 +85,7 @@ const ExamCreator = ({ onCancel, onSave }) => {
           <ArrowLeft className="h-4 w-4 mr-2" />
           Dashboard
         </button>
-        <h2 className="text-2xl font-bold text-slate-900">New Examination</h2>
+        <h2 className="text-2xl font-bold text-slate-900">{initialData ? "Edit Examination" : "New Examination"}</h2>
         <div className="w-20 hidden md:block" />
       </div>
 
@@ -128,17 +131,31 @@ const ExamCreator = ({ onCancel, onSave }) => {
   />
             </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">Duration in Minutes</label>
-              <input
-    required
-    type="number"
-    min="1"
-    value={duration}
-    onChange={(e) => setDuration(parseInt(e.target.value))}
-    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
-  />
-            </div>
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Duration (Minutes)</label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                  placeholder="e.g. 60"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Pass Mark (%)</label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max="100"
+                  value={passPercentage}
+                  onChange={(e) => setPassPercentage(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                  placeholder="e.g. 40"
+                />
+              </div>
             
             <div className="col-span-full border-t border-slate-100 pt-6">
               <label className="block text-sm font-semibold text-slate-700 mb-4">Target Departments</label>

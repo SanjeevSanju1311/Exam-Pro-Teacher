@@ -1,11 +1,17 @@
 import { useMemo, useState, useEffect } from "react";
 import { Storage } from "../storage";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-import { ArrowLeft, Users, Target, Clock, AlertTriangle, TrendingUp, HelpCircle, CheckCircle, Save, X } from "lucide-react";
+import { ArrowLeft, Users, Target, Clock, AlertTriangle, TrendingUp, HelpCircle, CheckCircle, Save, X, Search, Filter, ArrowDownWideNarrow, ArrowUpWideNarrow, Timer } from "lucide-react";
 const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack }) => {
   const [exam, setExam] = useState(initialExam);
   const [attempts, setAttempts] = useState(initialAttempts);
   const [selectedAttempt, setSelectedAttempt] = useState(null);
+  
+  const [filterSearch, setFilterSearch] = useState("");
+  const [filterStatus, setFilterStatus] = useState("ALL");
+  const [sortOrder, setSortOrder] = useState("SCORE_DESC");
+  const [showBonusTimeModal, setShowBonusTimeModal] = useState(false);
+  const [bonusAmount, setBonusAmount] = useState(5);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -94,7 +100,7 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
       const scores = completedAttempts.map((a) => a.score);
       maxScoreVal = Math.max(...scores);
       minScoreVal = Math.min(...scores);
-      const passThreshold = exam.questions.reduce((acc, q) => acc + q.marks, 0) * 0.4;
+      const passThreshold = (exam.passPercentage || 40) / 100 * exam.questions.reduce((acc, q) => acc + q.marks, 0);
       passCount = completedAttempts.filter((a) => a.score >= passThreshold).length;
       failCount = completedAttempts.length - passCount;
       const durations = completedAttempts.map((a) => {
@@ -171,13 +177,24 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
           <h1 className="text-3xl font-bold text-slate-900">Analytics: {exam.title}</h1>
           <p className="text-slate-500">Comprehensive overview of student performance</p>
         </div>
-        <button
-    onClick={handlePublishResults}
-    disabled={isPublishing}
-    className={`px-6 py-3 rounded-xl font-bold text-white transition-all shadow-md ${exam.resultsPublished ? "bg-red-500 hover:bg-red-600" : "bg-indigo-600 hover:bg-indigo-700"}`}
-  >
-          {isPublishing ? "Processing..." : exam.resultsPublished ? "Unpublish Results" : "Publish Results"}
-        </button>
+        <div className="flex gap-3">
+          {exam.status !== "COMPLETED" && !exam.isStopped && (
+            <button
+              onClick={() => setShowBonusTimeModal(true)}
+              className="px-4 py-3 rounded-xl font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-all flex items-center shadow-sm"
+            >
+              <Timer className="w-4 h-4 mr-2" />
+              Add Bonus Time
+            </button>
+          )}
+          <button
+            onClick={handlePublishResults}
+            disabled={isPublishing}
+            className={`px-6 py-3 rounded-xl font-bold text-white transition-all shadow-md ${exam.resultsPublished ? "bg-red-500 hover:bg-red-600" : "bg-indigo-600 hover:bg-indigo-700"}`}
+          >
+            {isPublishing ? "Processing..." : exam.resultsPublished ? "Unpublish Results" : "Publish Results"}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -270,9 +287,44 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
 
 
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
-        <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-          <h3 className="text-lg font-bold text-slate-900">Participant Records</h3>
-          <span className="text-xs font-bold text-slate-400 bg-white px-3 py-1 rounded-full border border-slate-100">{attempts.length} Total</span>
+        <div className="p-8 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center bg-slate-50/50 gap-4">
+          <div className="flex items-center gap-3">
+            <h3 className="text-lg font-bold text-slate-900">Participant Records</h3>
+            <span className="text-xs font-bold text-slate-400 bg-white px-3 py-1 rounded-full border border-slate-100">{attempts.length} Total</span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+            <div className="relative group">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-indigo-600" />
+              <input
+                type="text"
+                placeholder="Search by name or roll no..."
+                value={filterSearch}
+                onChange={(e) => setFilterSearch(e.target.value)}
+                className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm w-full sm:w-64 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              />
+            </div>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+            >
+              <option value="ALL">All Status</option>
+              <option value="LIVE">Live</option>
+              <option value="COMPLETED">Finished</option>
+            </select>
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value)}
+              className="px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+            >
+              <option value="SCORE_DESC">Score (High-Low)</option>
+              <option value="SCORE_ASC">Score (Low-High)</option>
+              <option value="NAME_ASC">Name (A-Z)</option>
+              <option value="NAME_DESC">Name (Z-A)</option>
+              <option value="VIOLATIONS_DESC">Violations (High-Low)</option>
+            </select>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -287,9 +339,27 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {attempts.map((a) => {
+              {attempts
+                .filter(a => {
+                  if (filterStatus === "LIVE" && a.status !== "IN_PROGRESS") return false;
+                  if (filterStatus === "COMPLETED" && a.status === "IN_PROGRESS") return false;
+                  if (filterSearch) {
+                    const term = filterSearch.toLowerCase();
+                    if (!a.studentName?.toLowerCase().includes(term) && !a.rollNo?.toLowerCase().includes(term)) return false;
+                  }
+                  return true;
+                })
+                .sort((a, b) => {
+                  if (sortOrder === "SCORE_DESC") return (b.score || 0) - (a.score || 0);
+                  if (sortOrder === "SCORE_ASC") return (a.score || 0) - (b.score || 0);
+                  if (sortOrder === "NAME_ASC") return (a.studentName || "").localeCompare(b.studentName || "");
+                  if (sortOrder === "NAME_DESC") return (b.studentName || "").localeCompare(a.studentName || "");
+                  if (sortOrder === "VIOLATIONS_DESC") return ((b.violationsData?.length || b.tabSwitchCount || 0) - (a.violationsData?.length || a.tabSwitchCount || 0));
+                  return 0;
+                })
+                .map((a) => {
     const isLive = a.status === "IN_PROGRESS";
-    const passThreshold = exam.questions.reduce((acc, q) => acc + q.marks, 0) * 0.4;
+    const passThreshold = (exam.passPercentage || 40) / 100 * exam.questions.reduce((acc, q) => acc + q.marks, 0);
     const passed = a.score >= passThreshold;
     const duration = isLive ? ((new Date().getTime() - new Date(a.startTime).getTime()) / 6e4) : ((new Date(a.endTime).getTime() - new Date(a.startTime).getTime()) / 6e4);
     return <tr
@@ -451,6 +521,36 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
           <div className={`px-6 py-4 rounded-xl shadow-2xl flex items-center ${toastMessage.type === "error" ? "bg-red-600 text-white" : "bg-green-600 text-white"}`}>
             <span className="font-bold">{toastMessage.message}</span>
             <button onClick={() => setToastMessage(null)} className="ml-4 opacity-70 hover:opacity-100 font-bold transition-opacity">✕</button>
+          </div>
+        </div>
+      )}
+
+      {showBonusTimeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200 text-center">
+            <div className="flex items-center justify-center w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full mb-4 mx-auto">
+              <Timer className="w-6 h-6" />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900 mb-2">Add Bonus Time</h3>
+            <p className="text-sm text-slate-500 mb-6">Give all students currently taking this exam additional time to complete it.</p>
+            <div className="mb-6 flex justify-center items-center gap-4">
+              <button onClick={() => setBonusAmount(Math.max(1, bonusAmount - 1))} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">-</button>
+              <div className="text-2xl font-black text-indigo-600 w-16 text-center">{bonusAmount}</div>
+              <button onClick={() => setBonusAmount(bonusAmount + 1)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">+</button>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setShowBonusTimeModal(false)} className="flex-1 px-4 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors">Cancel</button>
+              <button 
+                onClick={async () => {
+                  await Storage.updateExam(exam.id, { bonusTimeMinutes: (exam.bonusTimeMinutes || 0) + bonusAmount });
+                  showToast(`Added ${bonusAmount} minutes to the exam.`);
+                  setShowBonusTimeModal(false);
+                }} 
+                className="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200"
+              >
+                Add Time
+              </button>
+            </div>
           </div>
         </div>
       )}

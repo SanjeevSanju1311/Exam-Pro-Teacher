@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { Storage } from "../storage";
 import { initStandardTime, getStandardTime, getStandardDate } from "../utils/timeSync";
-import { Plus, BarChart2, Calendar, Clock, ArrowRight, Trash2, StopCircle } from "lucide-react";
+import { Plus, BarChart2, Calendar, Clock, ArrowRight, Trash2, StopCircle, Copy, AlertTriangle } from "lucide-react";
 const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
   const [exams, setExams] = useState([]);
   const [attempts, setAttempts] = useState([]);
   const [currentTime, setCurrentTime] = useState((/* @__PURE__ */ new Date()).getTime());
+  const [confirmModal, setConfirmModal] = useState(null);
   useEffect(() => {
     let clockTimer;
     const initializeTime = async () => {
@@ -26,21 +27,56 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
     setExams(await Storage.getExams());
     setAttempts(await Storage.getAttempts());
   };
-  const handleDelete = async (e, id) => {
+  const handleDelete = (e, id) => {
     e.stopPropagation();
-    if (window.confirm("Are you sure you want to delete this exam? This action cannot be undone.")) {
-      await Storage.deleteExam(id);
-      loadData();
-    }
+    setConfirmModal({
+      type: "delete",
+      id,
+      title: "Delete Exam?",
+      message: "Are you sure you want to delete this exam? This action cannot be undone.",
+      confirmText: "Delete",
+      confirmStyle: "bg-red-600 hover:bg-red-700 text-white"
+    });
   };
-  const handleStopExam = async (e, id) => {
+  const handleStopExam = (e, id) => {
     e.stopPropagation();
-    if (window.confirm("Stop this exam immediately? All active student sessions will be submitted automatically.")) {
-      await Storage.updateExam(id, { isStopped: true });
-      loadData();
-    }
+    setConfirmModal({
+      type: "stop",
+      id,
+      title: "Stop Exam?",
+      message: "Stop this exam immediately? All active student sessions will be submitted automatically.",
+      confirmText: "Stop Exam",
+      confirmStyle: "bg-red-600 hover:bg-red-700 text-white"
+    });
   };
+  
+  const handleConfirmAction = async () => {
+    if (!confirmModal) return;
+    if (confirmModal.type === "delete") {
+      await Storage.deleteExam(confirmModal.id);
+    } else if (confirmModal.type === "stop") {
+      await Storage.updateExam(confirmModal.id, { isStopped: true });
+    }
+    setConfirmModal(null);
+    loadData();
+  };
+
   return <div className="space-y-8">
+      {confirmModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200 text-center">
+            <div className="flex items-center justify-center w-12 h-12 bg-red-100 text-red-600 rounded-full mb-4 mx-auto">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900 mb-2">{confirmModal.title}</h3>
+            <p className="text-sm text-slate-500 mb-6">{confirmModal.message}</p>
+            <div className="flex gap-3">
+              <button onClick={() => setConfirmModal(null)} className="flex-1 px-4 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors">Cancel</button>
+              <button onClick={handleConfirmAction} className={`flex-1 px-4 py-3 rounded-xl font-bold transition-colors ${confirmModal.confirmStyle}`}>{confirmModal.confirmText}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <div className="flex items-center gap-3">
@@ -118,6 +154,18 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
     >
                         <StopCircle className="h-5 w-5" />
                       </button>}
+                    {hasEnded && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onCreateExam(exam);
+                        }}
+                        className="bg-indigo-50 text-indigo-600 p-2 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm flex items-center group/duplicate"
+                        title="Duplicate Exam"
+                      >
+                        <Copy className="h-5 w-5" />
+                      </button>
+                    )}
                     <button
       onClick={(e) => {
         e.stopPropagation();
