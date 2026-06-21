@@ -1,13 +1,26 @@
 import { useState, useEffect } from "react";
 import { Storage } from "../storage";
+import { initStandardTime, getStandardTime, getStandardDate } from "../utils/timeSync";
 import { Plus, BarChart2, Calendar, Clock, ArrowRight, Trash2, StopCircle } from "lucide-react";
 const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
   const [exams, setExams] = useState([]);
   const [attempts, setAttempts] = useState([]);
+  const [currentTime, setCurrentTime] = useState((/* @__PURE__ */ new Date()).getTime());
   useEffect(() => {
+    let clockTimer;
+    const initializeTime = async () => {
+      await initStandardTime();
+      setCurrentTime(getStandardTime());
+      clockTimer = setInterval(() => setCurrentTime(getStandardTime()), 1000);
+    };
+    initializeTime();
+
     loadData();
     const interval = setInterval(loadData, 5e3);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (clockTimer) clearInterval(clockTimer);
+    };
   }, []);
   const loadData = async () => {
     setExams(await Storage.getExams());
@@ -30,7 +43,13 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
   return <div className="space-y-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Teacher Dashboard</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Teacher Dashboard</h1>
+            <div className="flex items-center gap-1.5 px-3 py-1 bg-indigo-50 rounded-full text-indigo-700 text-sm font-medium border border-indigo-100">
+              <Clock className="w-4 h-4" />
+              <span>{new Date(currentTime).toLocaleTimeString()} Standard Time</span>
+            </div>
+          </div>
           <p className="text-slate-500 mt-1">Monitor, create and manage student examinations</p>
         </div>
         <button
@@ -46,7 +65,7 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
         {exams.length > 0 ? exams.map((exam) => {
     const examAttempts = attempts.filter((a) => a.examId === exam.id);
     const startTime = new Date(exam.startTime);
-    const now = /* @__PURE__ */ new Date();
+    const now = getStandardDate();
     const endTime = new Date(startTime.getTime() + exam.durationMinutes * 6e4);
     const isLive = now >= startTime && now <= endTime && !exam.isStopped;
     const hasEnded = now > endTime || exam.isStopped;
