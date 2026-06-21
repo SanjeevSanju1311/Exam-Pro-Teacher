@@ -328,10 +328,10 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
                     <div className="flex justify-between items-start mb-4">
                       <p className="font-bold text-slate-800 text-lg"><span className="text-indigo-600 mr-2">Q{idx + 1}.</span>{q.text}</p>
                       <div className="flex items-center space-x-3">
-                        {selectedAttempt.timeSpent && selectedAttempt.timeSpent[q.id] && (
+                        {selectedAttempt.timeSpent && (
                           <div className="bg-slate-100 text-slate-500 px-3 py-1 rounded-lg text-xs font-bold border border-slate-200 flex items-center">
                             <Clock className="h-3 w-3 mr-1" />
-                            {formatTimeSpent(selectedAttempt.timeSpent[q.id])} spent
+                            {formatTimeSpent(selectedAttempt.timeSpent[q.id] || 0)} spent
                           </div>
                         )}
                         <div className="bg-white border border-slate-200 px-3 py-1 rounded-lg shadow-sm flex items-center space-x-2 shrink-0">
