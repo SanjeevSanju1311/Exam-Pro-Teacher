@@ -10,6 +10,13 @@ const ExamCreator = ({ onCancel, onSave }) => {
   const [requirePasscode, setRequirePasscode] = useState(true);
   const [passcode, setPasscode] = useState("");
   const [questions, setQuestions] = useState([]);
+  const [toastMessage, setToastMessage] = useState(null);
+
+  const showToast = (message, type = "error") => {
+    setToastMessage({ message, type });
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
   const addQuestion = () => {
     const newQuestion = {
       id: Math.random().toString(36).substr(2, 9),
@@ -43,15 +50,15 @@ const ExamCreator = ({ onCancel, onSave }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (questions.length === 0) {
-      alert("Please add at least one question to the exam.");
+      showToast("Please add at least one question to the exam.");
       return;
     }
     if (departments.length === 0) {
-      alert("Please select at least one department.");
+      showToast("Please select at least one department.");
       return;
     }
     if (requirePasscode && !passcode.trim()) {
-      alert("Please provide a passcode, or uncheck the 'Require Passcode' option.");
+      showToast("Please provide a passcode, or uncheck the 'Require Passcode' option.");
       return;
     }
     const exam = {
@@ -355,6 +362,15 @@ const ExamCreator = ({ onCancel, onSave }) => {
           </button>
         </div>
       </form>
+
+      {toastMessage && (
+        <div className="fixed bottom-10 left-1/2 transform -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5">
+          <div className={`px-6 py-4 rounded-xl shadow-2xl flex items-center ${toastMessage.type === "error" ? "bg-red-600 text-white" : "bg-green-600 text-white"}`}>
+            <span className="font-bold">{toastMessage.message}</span>
+            <button onClick={() => setToastMessage(null)} className="ml-4 opacity-70 hover:opacity-100 font-bold transition-opacity">✕</button>
+          </div>
+        </div>
+      )}
     </div>;
 };
 var ExamCreator_default = ExamCreator;

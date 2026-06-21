@@ -19,6 +19,13 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
   }, [initialExam.id]);
   const [editableMarks, setEditableMarks] = useState({});
   const [isPublishing, setIsPublishing] = useState(false);
+  const [toastMessage, setToastMessage] = useState(null);
+
+  const showToast = (message, type = "success") => {
+    setToastMessage({ message, type });
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
   useEffect(() => {
     if (selectedAttempt) {
       setEditableMarks(selectedAttempt.questionMarks || {});
@@ -34,7 +41,7 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
     if (!selectedAttempt) return;
     const newScore = Object.values(editableMarks).reduce((a, b) => a + b, 0);
     await Storage.updateAttempt(selectedAttempt.id, { questionMarks: editableMarks, score: newScore });
-    alert("Marks updated successfully!");
+    showToast("Marks updated successfully!", "success");
     setAttempts(await Storage.getAttempts(exam.id));
     setSelectedAttempt(null);
   };
@@ -438,6 +445,15 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
             </div>
           </div>
         </div>}
+        
+      {toastMessage && (
+        <div className="fixed bottom-10 left-1/2 transform -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5">
+          <div className={`px-6 py-4 rounded-xl shadow-2xl flex items-center ${toastMessage.type === "error" ? "bg-red-600 text-white" : "bg-green-600 text-white"}`}>
+            <span className="font-bold">{toastMessage.message}</span>
+            <button onClick={() => setToastMessage(null)} className="ml-4 opacity-70 hover:opacity-100 font-bold transition-opacity">✕</button>
+          </div>
+        </div>
+      )}
     </div>;
 };
 var TeacherAnalytics_default = TeacherAnalytics;
