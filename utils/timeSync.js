@@ -5,11 +5,11 @@ export const initStandardTime = async () => {
   if (isInitialized) return;
   try {
     const start = Date.now();
-    const res = await fetch('https://worldtimeapi.org/api/timezone/Etc/UTC');
+    const res = await fetch('https://timeapi.io/api/Time/current/zone?timeZone=UTC');
     const data = await res.json();
     const end = Date.now();
     const latency = (end - start) / 2;
-    const serverTime = new Date(data.utc_datetime).getTime();
+    const serverTime = new Date(data.dateTime + 'Z').getTime();
     timeOffset = serverTime - (end - latency);
     isInitialized = true;
     console.log("Standard time initialized. Offset:", timeOffset, "ms");
