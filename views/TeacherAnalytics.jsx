@@ -322,6 +322,22 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
             </div>
             
             <div className="p-6 overflow-y-auto flex-grow space-y-6">
+              {selectedAttempt.violationsData && selectedAttempt.violationsData.length > 0 && (
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-6 mb-6">
+                  <h4 className="text-red-800 font-bold mb-4 flex items-center">
+                    <AlertTriangle className="h-5 w-5 mr-2" /> Security Violations Detected ({selectedAttempt.violationsData.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {selectedAttempt.violationsData.map((v, i) => (
+                      <div key={i} className="flex items-center text-sm bg-white p-3 rounded-lg border border-red-100">
+                        <span className="font-mono text-red-500 mr-4 font-bold">{new Date(v.timestamp).toLocaleTimeString()}</span>
+                        <span className="text-red-900 font-medium mr-2">[{v.type}]</span>
+                        <span className="text-red-700">{v.reason}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {exam.questions.map((q, idx) => {
     const isSubjective = q.type === "SHORT_ANSWER" || q.type === "LONG_ANSWER";
     return <div key={q.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-6">
