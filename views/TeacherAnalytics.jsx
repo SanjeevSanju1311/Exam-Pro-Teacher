@@ -49,6 +49,25 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
     }
     return <span>{ans.toString()}</span>;
   };
+  const renderCorrectAnswer = (q) => {
+    if (q.type === "MCQ" || q.type === "DROPDOWN" || !q.type) {
+      return <span>{q.options[q.correctOptionIndex]}</span>;
+    }
+    if (q.type === "CHECKBOXES") {
+      const indices = q.correctOptionsIndices || [];
+      return <span>{indices.map((i) => q.options[i]).join(", ")}</span>;
+    }
+    if (q.type === "SHORT_ANSWER" || q.type === "LONG_ANSWER") {
+      return <span>{q.correctAnswer || q.correctAnswerText || "Subjective / Manually Evaluated"}</span>;
+    }
+    return <span className="text-slate-400 italic">No Answer Specified</span>;
+  };
+  const formatTimeSpent = (seconds) => {
+    if (!seconds) return "0:00";
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
   const stats = useMemo(() => {
     if (attempts.length === 0) return null;
     const totalScores = attempts.reduce((acc, a) => acc + a.score, 0);
@@ -309,7 +328,7 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
                         {selectedAttempt.timeSpent && selectedAttempt.timeSpent[q.id] && (
                           <div className="bg-slate-100 text-slate-500 px-3 py-1 rounded-lg text-xs font-bold border border-slate-200 flex items-center">
                             <Clock className="h-3 w-3 mr-1" />
-                            {selectedAttempt.timeSpent[q.id].toFixed(1)}s spent
+                            {formatTimeSpent(selectedAttempt.timeSpent[q.id])} spent
                           </div>
                         )}
                         <div className="bg-white border border-slate-200 px-3 py-1 rounded-lg shadow-sm flex items-center space-x-2 shrink-0">
@@ -326,10 +345,18 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
                     </div>
                     
                     <div className="space-y-4">
-                      <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Student's Answer</p>
-                        <div className="text-slate-700 font-medium">
-                          {renderAnswer(q, selectedAttempt.answers[q.id])}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Student's Answer</p>
+                          <div className="text-slate-700 font-medium">
+                            {renderAnswer(q, selectedAttempt.answers[q.id])}
+                          </div>
+                        </div>
+                        <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Correct Answer</p>
+                          <div className="text-slate-700 font-medium">
+                            {renderCorrectAnswer(q)}
+                          </div>
                         </div>
                       </div>
 
