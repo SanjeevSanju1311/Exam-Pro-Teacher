@@ -63,10 +63,13 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
     return <span className="text-slate-400 italic">No Answer Specified</span>;
   };
   const formatTimeSpent = (seconds) => {
-    if (!seconds) return "0:00";
+    if (!seconds) return "0 sec";
     const m = Math.floor(seconds / 60);
     const s = Math.floor(seconds % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
+    if (m > 0) {
+      return `${m} min: ${s.toString().padStart(2, '0')} sec`;
+    }
+    return `${s} sec`;
   };
   const stats = useMemo(() => {
     if (attempts.length === 0) return null;
