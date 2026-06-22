@@ -534,22 +534,29 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
             <h3 className="text-xl font-bold text-slate-900 mb-2">Add Bonus Time</h3>
             <p className="text-sm text-slate-500 mb-6">Give all students currently taking this exam additional time to complete it.</p>
             <div className="mb-6 flex justify-center items-center gap-4">
-              <button onClick={() => setBonusAmount(Math.max(1, bonusAmount - 1))} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">-</button>
+              <button onClick={() => setBonusAmount(Math.max(1, (parseInt(bonusAmount) || 0) - 1))} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">-</button>
               <input 
                 type="number"
                 min="1"
                 value={bonusAmount}
-                onChange={(e) => setBonusAmount(Math.max(1, parseInt(e.target.value) || 0))}
+                onChange={(e) => setBonusAmount(e.target.value)}
                 className="text-2xl font-black text-indigo-600 w-24 text-center border-b-2 border-slate-200 focus:border-indigo-600 outline-none bg-transparent"
               />
-              <button onClick={() => setBonusAmount(bonusAmount + 1)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">+</button>
+              <button onClick={() => setBonusAmount((parseInt(bonusAmount) || 0) + 1)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">+</button>
             </div>
             <div className="flex gap-3">
               <button onClick={() => setShowBonusTimeModal(false)} className="flex-1 px-4 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors">Cancel</button>
               <button 
                 onClick={async () => {
-                  await Storage.updateExam(exam.id, { bonusTimeMinutes: (exam.bonusTimeMinutes || 0) + bonusAmount });
-                  showToast(`Added ${bonusAmount} minutes to the exam.`);
+                  const finalBonus = parseInt(bonusAmount);
+                  if (isNaN(finalBonus) || finalBonus <= 0) {
+                    showToast("Please enter a valid bonus time.", "error");
+                    return;
+                  }
+                  const newTotalBonus = (exam.bonusTimeMinutes || 0) + finalBonus;
+                  await Storage.updateExam(exam.id, { bonusTimeMinutes: newTotalBonus });
+                  setExam({ ...exam, bonusTimeMinutes: newTotalBonus });
+                  showToast(`Added ${finalBonus} minutes to the exam.`);
                   setShowBonusTimeModal(false);
                 }} 
                 className="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200"

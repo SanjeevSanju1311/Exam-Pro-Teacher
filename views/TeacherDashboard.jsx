@@ -102,7 +102,8 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
     const examAttempts = attempts.filter((a) => a.examId === exam.id);
     const startTime = new Date(exam.startTime);
     const now = getStandardDate();
-    const endTime = new Date(startTime.getTime() + exam.durationMinutes * 6e4);
+    const totalDuration = exam.durationMinutes + (exam.bonusTimeMinutes || 0);
+    const endTime = new Date(startTime.getTime() + totalDuration * 6e4);
     const isLive = now >= startTime && now <= endTime && !exam.isStopped;
     const hasEnded = now > endTime || exam.isStopped;
     return <div
