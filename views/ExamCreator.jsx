@@ -74,7 +74,7 @@ const ExamCreator = ({ onCancel, onSave, initialData }) => {
       passcode: requirePasscode ? passcode.trim() : "",
       questions,
       creatorId: Storage.getCurrentUser()?.id || "anonymous",
-      createdAt: initialData?.createdAt || new Date().toISOString()
+      created_at: initialData?.created_at || new Date().toISOString()
     };
     await Storage.saveExam(exam);
     onSave();

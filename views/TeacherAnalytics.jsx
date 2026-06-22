@@ -535,7 +535,13 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
             <p className="text-sm text-slate-500 mb-6">Give all students currently taking this exam additional time to complete it.</p>
             <div className="mb-6 flex justify-center items-center gap-4">
               <button onClick={() => setBonusAmount(Math.max(1, bonusAmount - 1))} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">-</button>
-              <div className="text-2xl font-black text-indigo-600 w-16 text-center">{bonusAmount}</div>
+              <input 
+                type="number"
+                min="1"
+                value={bonusAmount}
+                onChange={(e) => setBonusAmount(Math.max(1, parseInt(e.target.value) || 0))}
+                className="text-2xl font-black text-indigo-600 w-24 text-center border-b-2 border-slate-200 focus:border-indigo-600 outline-none bg-transparent"
+              />
               <button onClick={() => setBonusAmount(bonusAmount + 1)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">+</button>
             </div>
             <div className="flex gap-3">
