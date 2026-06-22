@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { Storage } from "../storage";
 import { Save, Trash2, ArrowLeft, Settings2, HelpCircle, PlusCircle } from "lucide-react";
-const ExamCreator = ({ onCancel, onSave, initialData }) => {
+
+const ExamCreator = ({ onCancel, onSave, initialData, isEdit }) => {
   const [title, setTitle] = useState(initialData?.title || "");
   const [description, setDescription] = useState(initialData?.description || "");
   const [startTime, setStartTime] = useState(initialData?.startTime ? new Date(initialData.startTime).toISOString().slice(0, 16) : "");
   const [duration, setDuration] = useState(initialData?.durationMinutes || 60);
   const [passPercentage, setPassPercentage] = useState(initialData?.passPercentage || 40);
   const [departments, setDepartments] = useState(initialData?.departments || ["ALL"]);
+  const [years, setYears] = useState(initialData?.years || ["ALL"]);
+  const [sections, setSections] = useState(initialData?.sections || ["ALL"]);
   const [requirePasscode, setRequirePasscode] = useState(initialData ? initialData.requirePasscode : true);
   const [passcode, setPasscode] = useState(initialData?.passcode || "");
   const [questions, setQuestions] = useState(initialData?.questions || []);
@@ -63,30 +66,50 @@ const ExamCreator = ({ onCancel, onSave, initialData }) => {
       return;
     }
     const exam = {
-      id: initialData?.id || Math.random().toString(36).substr(2, 9),
+      id: isEdit ? initialData.id : (initialData?.id && !isEdit ? Math.random().toString(36).substr(2, 9) : Math.random().toString(36).substr(2, 9)),
       title,
       description,
       startTime: new Date(startTime).toISOString(),
       durationMinutes: parseInt(duration, 10),
-      bonusTimeMinutes: 0,
+      bonusTimeMinutes: isEdit ? initialData.bonusTimeMinutes : 0,
       passPercentage: parseInt(passPercentage, 10),
       departments,
+      years,
+      sections,
       requirePasscode,
       passcode: requirePasscode ? passcode.trim() : "",
       questions,
-      creatorId: Storage.getCurrentUser()?.id || "anonymous",
-      created_at: initialData?.created_at || new Date().toISOString()
+      creatorId: isEdit ? initialData.creatorId : Storage.getCurrentUser()?.id || "anonymous",
+      created_at: isEdit ? initialData.created_at : new Date().toISOString()
     };
-    await Storage.saveExam(exam);
+    if (isEdit) {
+      await Storage.updateExam(exam.id, exam);
+    } else {
+      await Storage.saveExam(exam);
+    }
     onSave();
   };
+
+  const toggleSelection = (state, setter, value) => {
+    if (value === "ALL") {
+      setter(["ALL"]);
+    } else {
+      const newState = state.filter(d => d !== "ALL");
+      if (state.includes(value)) {
+        setter(newState.filter(d => d !== value));
+      } else {
+        setter([...newState, value]);
+      }
+    }
+  };
+
   return <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500">
       <div className="flex items-center justify-between">
         <button onClick={onCancel} className="flex items-center text-slate-500 hover:text-slate-900 transition-colors font-medium">
           <ArrowLeft className="h-4 w-4 mr-2" />
           Dashboard
         </button>
-        <h2 className="text-2xl font-bold text-slate-900">{initialData ? "Edit Examination" : "New Examination"}</h2>
+        <h2 className="text-2xl font-bold text-slate-900">{isEdit ? "Edit Examination" : "New Examination"}</h2>
         <div className="w-20 hidden md:block" />
       </div>
 
@@ -101,90 +124,125 @@ const ExamCreator = ({ onCancel, onSave, initialData }) => {
             <div className="col-span-full">
               <label className="block text-sm font-semibold text-slate-700 mb-2">Title of Examination</label>
               <input
-    required
-    type="text"
-    value={title}
-    onChange={(e) => setTitle(e.target.value)}
-    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder:text-slate-400"
-    placeholder="e.g. Advanced Calculus - Final Term"
-  />
+                required
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder:text-slate-400"
+                placeholder="e.g. Advanced Calculus - Final Term"
+              />
             </div>
             
             <div className="col-span-full">
               <label className="block text-sm font-semibold text-slate-700 mb-2">Instructions / Description</label>
               <textarea
-    required
-    value={description}
-    onChange={(e) => setDescription(e.target.value)}
-    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all h-28 resize-none placeholder:text-slate-400"
-    placeholder="Important rules, syllabus coverage, and passing criteria..."
-  />
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all h-28 resize-none placeholder:text-slate-400"
+                placeholder="Important rules, syllabus coverage, and passing criteria..."
+              />
             </div>
 
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-2">Start Schedule</label>
               <input
-    required
-    type="datetime-local"
-    value={startTime}
-    onChange={(e) => setStartTime(e.target.value)}
-    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
-  />
+                required
+                type="datetime-local"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              />
             </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Duration (Minutes)</label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
-                  placeholder="e.g. 60"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Pass Mark (%)</label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  max="100"
-                  value={passPercentage}
-                  onChange={(e) => setPassPercentage(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
-                  placeholder="e.g. 40"
-                />
-              </div>
-            
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Duration (Minutes)</label>
+              <input
+                type="number"
+                required
+                min="1"
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                placeholder="e.g. 60"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Pass Mark (%)</label>
+              <input
+                type="number"
+                required
+                min="1"
+                max="100"
+                value={passPercentage}
+                onChange={(e) => setPassPercentage(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                placeholder="e.g. 40"
+              />
+            </div>
+
+            {/* Target Eligibility Section */}
             <div className="col-span-full border-t border-slate-100 pt-6">
-              <label className="block text-sm font-semibold text-slate-700 mb-4">Target Departments</label>
-              <div className="flex flex-wrap gap-3">
-                {["ALL", "CSE", "ECE", "EEE", "IT", "AIDS", "MECH"].map(dept => {
-                  const isSelected = departments.includes(dept);
-                  return (
-                    <button
-                      key={dept}
-                      type="button"
-                      onClick={() => {
-                        if (dept === "ALL") {
-                          setDepartments(["ALL"]);
-                        } else {
-                          const newDepts = departments.filter(d => d !== "ALL");
-                          if (isSelected) {
-                            setDepartments(newDepts.filter(d => d !== dept));
-                          } else {
-                            setDepartments([...newDepts, dept]);
-                          }
-                        }
-                      }}
-                      className={`px-4 py-2 rounded-lg font-bold text-sm transition-all border-2 ${isSelected ? "border-indigo-600 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"}`}
-                    >
-                      {dept}
-                    </button>
-                  );
-                })}
+              <h4 className="text-md font-bold text-slate-900 mb-4">Target Eligibility</h4>
+              
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-3">Departments</label>
+                  <div className="flex flex-wrap gap-3">
+                    {["ALL", "CSE", "ECE", "EEE", "IT", "AIDS", "MECH"].map(dept => {
+                      const isSelected = departments.includes(dept);
+                      return (
+                        <button
+                          key={dept}
+                          type="button"
+                          onClick={() => toggleSelection(departments, setDepartments, dept)}
+                          className={`px-4 py-2 rounded-lg font-bold text-sm transition-all border-2 ${isSelected ? "border-indigo-600 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"}`}
+                        >
+                          {dept}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-3">Year</label>
+                  <div className="flex flex-wrap gap-3">
+                    {["ALL", "I", "II", "III", "IV"].map(year => {
+                      const isSelected = years.includes(year);
+                      return (
+                        <button
+                          key={year}
+                          type="button"
+                          onClick={() => toggleSelection(years, setYears, year)}
+                          className={`px-4 py-2 rounded-lg font-bold text-sm transition-all border-2 ${isSelected ? "border-indigo-600 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"}`}
+                        >
+                          {year === "ALL" ? "All Years" : `Year ${year}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-3">Sections</label>
+                  <div className="flex flex-wrap gap-3">
+                    {["ALL", "A", "B", "C"].map(sec => {
+                      const isSelected = sections.includes(sec);
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => toggleSelection(sections, setSections, sec)}
+                          className={`px-4 py-2 rounded-lg font-bold text-sm transition-all border-2 ${isSelected ? "border-indigo-600 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"}`}
+                        >
+                          {sec === "ALL" ? "All Sections" : `Section ${sec}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs font-medium text-slate-400 mt-2">Leave unclicked or select "All Sections" to make it visible to students who have "No Section".</p>
+                </div>
               </div>
             </div>
 
@@ -231,10 +289,10 @@ const ExamCreator = ({ onCancel, onSave, initialData }) => {
                 <div className="flex items-center space-x-3">
                   <span className="bg-slate-100 text-slate-500 w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs">#{idx + 1}</span>
                   <select
-    value={q.type || "MCQ"}
-    onChange={(e) => updateQuestion(q.id, { type: e.target.value })}
-    className="bg-transparent border-none text-sm font-bold text-slate-400 uppercase tracking-widest focus:ring-0 cursor-pointer outline-none"
-  >
+                    value={q.type || "MCQ"}
+                    onChange={(e) => updateQuestion(q.id, { type: e.target.value })}
+                    className="bg-transparent border-none text-sm font-bold text-slate-400 uppercase tracking-widest focus:ring-0 cursor-pointer outline-none"
+                  >
                     <option value="MCQ">Multiple Choice</option>
                     <option value="CHECKBOXES">Checkboxes</option>
                     <option value="DROPDOWN">Dropdown</option>
@@ -243,121 +301,118 @@ const ExamCreator = ({ onCancel, onSave, initialData }) => {
                   </select>
                 </div>
                 <button
-    type="button"
-    onClick={() => removeQuestion(q.id)}
-    className="text-slate-300 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg"
-  >
+                  type="button"
+                  onClick={() => removeQuestion(q.id)}
+                  className="text-slate-300 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg"
+                >
                   <Trash2 className="h-5 w-5" />
                 </button>
               </div>
 
               <div className="space-y-6">
                 <textarea
-    required
-    value={q.text}
-    onChange={(e) => updateQuestion(q.id, { text: e.target.value })}
-    className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all h-24 resize-none font-semibold text-lg"
-    placeholder="Type your question here..."
-  />
+                  required
+                  value={q.text}
+                  onChange={(e) => updateQuestion(q.id, { text: e.target.value })}
+                  className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all h-24 resize-none font-semibold text-lg"
+                  placeholder="Type your question here..."
+                />
 
                 {(q.type === "MCQ" || q.type === "DROPDOWN" || !q.type) && <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {q.options.map((opt, optIdx) => <div key={optIdx} className="relative group/opt">
                         <div className={`flex items-center p-1 rounded-2xl border-2 transition-all ${q.correctOptionIndex === optIdx ? "border-indigo-600 bg-indigo-50/30" : "border-slate-100"}`}>
                           <div className="flex-shrink-0 ml-3">
                             <input
-    type="radio"
-    name={`correct-${q.id}`}
-    checked={q.correctOptionIndex === optIdx}
-    onChange={() => updateQuestion(q.id, { correctOptionIndex: optIdx })}
-    className="w-5 h-5 text-indigo-600 border-slate-300 focus:ring-indigo-500 cursor-pointer"
-  />
+                              type="radio"
+                              name={`correct-${q.id}`}
+                              checked={q.correctOptionIndex === optIdx}
+                              onChange={() => updateQuestion(q.id, { correctOptionIndex: optIdx })}
+                              className="w-5 h-5 text-indigo-600 border-slate-300 focus:ring-indigo-500 cursor-pointer"
+                            />
                           </div>
                           <input
-    required
-    type="text"
-    value={opt}
-    onChange={(e) => updateOption(q.id, optIdx, e.target.value)}
-    className="flex-grow px-4 py-3 bg-transparent outline-none font-medium placeholder:text-slate-300"
-    placeholder={`Answer Choice ${optIdx + 1}`}
-  />
+                            required
+                            type="text"
+                            value={opt}
+                            onChange={(e) => updateOption(q.id, optIdx, e.target.value)}
+                            className="flex-grow px-4 py-3 bg-transparent outline-none font-medium placeholder:text-slate-300"
+                            placeholder={`Answer Choice ${optIdx + 1}`}
+                          />
                         </div>
                       </div>)}
                   </div>}
 
                 {q.type === "CHECKBOXES" && <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {q.options.map((opt, optIdx) => {
-    const isChecked = q.correctOptionsIndices?.includes(optIdx) || false;
-    return <div key={optIdx} className="relative group/opt">
+                      const isChecked = q.correctOptionsIndices?.includes(optIdx) || false;
+                      return <div key={optIdx} className="relative group/opt">
                           <div className={`flex items-center p-1 rounded-2xl border-2 transition-all ${isChecked ? "border-indigo-600 bg-indigo-50/30" : "border-slate-100"}`}>
                             <div className="flex-shrink-0 ml-3">
                               <input
-      type="checkbox"
-      checked={isChecked}
-      onChange={() => {
-        const currentIndices = q.correctOptionsIndices || [];
-        const newIndices = isChecked ? currentIndices.filter((i) => i !== optIdx) : [...currentIndices, optIdx];
-        updateQuestion(q.id, { correctOptionsIndices: newIndices });
-      }}
-      className="w-5 h-5 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
-    />
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => {
+                                  const currentIndices = q.correctOptionsIndices || [];
+                                  const newIndices = isChecked ? currentIndices.filter((i) => i !== optIdx) : [...currentIndices, optIdx];
+                                  updateQuestion(q.id, { correctOptionsIndices: newIndices });
+                                }}
+                                className="w-5 h-5 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
+                              />
                             </div>
                             <input
-      required
-      type="text"
-      value={opt}
-      onChange={(e) => updateOption(q.id, optIdx, e.target.value)}
-      className="flex-grow px-4 py-3 bg-transparent outline-none font-medium placeholder:text-slate-300"
-      placeholder={`Answer Choice ${optIdx + 1}`}
-    />
+                              required
+                              type="text"
+                              value={opt}
+                              onChange={(e) => updateOption(q.id, optIdx, e.target.value)}
+                              className="flex-grow px-4 py-3 bg-transparent outline-none font-medium placeholder:text-slate-300"
+                              placeholder={`Answer Choice ${optIdx + 1}`}
+                            />
                           </div>
                         </div>;
-  })}
+                    })}
                   </div>}
 
                 {(q.type === "SHORT_ANSWER" || q.type === "LONG_ANSWER") && <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800 mb-4">
                     <strong>Note:</strong> Subjective questions require manual evaluation. You can optionally provide a reference answer below.
                     <textarea
-    value={q.correctAnswerText || ""}
-    onChange={(e) => updateQuestion(q.id, { correctAnswerText: e.target.value })}
-    className="w-full mt-2 px-4 py-3 bg-white border border-amber-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none transition-all resize-none font-medium text-amber-900 placeholder:text-amber-300"
-    placeholder="Teacher's Reference Answer (Optional)"
-  />
+                      value={q.correctAnswerText || ""}
+                      onChange={(e) => updateQuestion(q.id, { correctAnswerText: e.target.value })}
+                      className="w-full mt-2 px-4 py-3 bg-white border border-amber-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none transition-all resize-none font-medium text-amber-900 placeholder:text-amber-300"
+                      placeholder="Teacher's Reference Answer (Optional)"
+                    />
                   </div>}
 
                 <div className="flex flex-wrap gap-8 pt-6 border-t border-slate-100">
                   <div className="flex items-center space-x-3 bg-slate-50 px-4 py-2 rounded-xl border border-slate-100">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Correct Weight:</label>
                     <input
-    type="number"
-    min="0"
-    value={q.marks}
-    onChange={(e) => updateQuestion(q.id, { marks: parseInt(e.target.value) || 0 })}
-    className="w-12 bg-transparent text-center font-black text-indigo-600 focus:ring-0 outline-none"
-  />
+                      type="number"
+                      min="0"
+                      value={q.marks}
+                      onChange={(e) => updateQuestion(q.id, { marks: parseInt(e.target.value) || 0 })}
+                      className="w-12 bg-transparent text-center font-black text-indigo-600 focus:ring-0 outline-none"
+                    />
                   </div>
                   <div className="flex items-center space-x-3 bg-slate-50 px-4 py-2 rounded-xl border border-slate-100">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Negative Penalty:</label>
                     <input
-    type="number"
-    min="0"
-    step="0.25"
-    value={q.negativeMarks}
-    onChange={(e) => updateQuestion(q.id, { negativeMarks: parseFloat(e.target.value) || 0 })}
-    className="w-12 bg-transparent text-center font-black text-red-500 focus:ring-0 outline-none"
-  />
+                      type="number"
+                      min="0"
+                      step="0.25"
+                      value={q.negativeMarks}
+                      onChange={(e) => updateQuestion(q.id, { negativeMarks: parseFloat(e.target.value) || 0 })}
+                      className="w-12 bg-transparent text-center font-black text-red-500 focus:ring-0 outline-none"
+                    />
                   </div>
                 </div>
               </div>
             </div>)}
 
-          {
-    /* New Add MCQ Button at the end */
-  }
           <button
-    type="button"
-    onClick={addQuestion}
-    className="w-full py-10 border-2 border-dashed border-slate-300 rounded-2xl flex flex-col items-center justify-center text-slate-400 hover:text-indigo-600 hover:border-indigo-400 hover:bg-indigo-50/30 transition-all group"
-  >
+            type="button"
+            onClick={addQuestion}
+            className="w-full py-10 border-2 border-dashed border-slate-300 rounded-2xl flex flex-col items-center justify-center text-slate-400 hover:text-indigo-600 hover:border-indigo-400 hover:bg-indigo-50/30 transition-all group"
+          >
             <PlusCircle className="h-10 w-10 mb-2 group-hover:scale-110 transition-transform" />
             <span className="font-bold">Add Next Question</span>
           </button>
@@ -365,18 +420,18 @@ const ExamCreator = ({ onCancel, onSave, initialData }) => {
 
         <div className="flex flex-col sm:flex-row justify-end items-center gap-4 pt-10 border-t border-slate-200">
           <button
-    type="button"
-    onClick={onCancel}
-    className="w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all"
-  >
+            type="button"
+            onClick={onCancel}
+            className="w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all"
+          >
             Discard Changes
           </button>
           <button
-    type="submit"
-    className="w-full sm:w-auto px-12 py-4 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all shadow-xl shadow-slate-200 flex items-center justify-center"
-  >
+            type="submit"
+            className="w-full sm:w-auto px-12 py-4 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all shadow-xl shadow-slate-200 flex items-center justify-center"
+          >
             <Save className="h-5 w-5 mr-2" />
-            Publish Examination
+            {isEdit ? "Update Examination" : "Publish Examination"}
           </button>
         </div>
       </form>
@@ -391,7 +446,5 @@ const ExamCreator = ({ onCancel, onSave, initialData }) => {
       )}
     </div>;
 };
-var ExamCreator_default = ExamCreator;
-export {
-  ExamCreator_default as default
-};
+
+export default ExamCreator;

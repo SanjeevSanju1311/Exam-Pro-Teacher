@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Storage } from "../storage";
 import { initStandardTime, getStandardTime, getStandardDate } from "../utils/timeSync";
 import { Plus, BarChart2, Calendar, Clock, ArrowRight, Trash2, StopCircle, Copy, AlertTriangle } from "lucide-react";
-const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
+const TeacherDashboard = ({ user, onCreateExam, onEditExam, onViewAnalytics }) => {
   const [exams, setExams] = useState([]);
   const [attempts, setAttempts] = useState([]);
   const [currentTime, setCurrentTime] = useState((/* @__PURE__ */ new Date()).getTime());
@@ -24,7 +24,8 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
     };
   }, []);
   const loadData = async () => {
-    setExams(await Storage.getExams());
+    const fetchedExams = await Storage.getExams();
+    setExams(fetchedExams.filter(e => e.creatorId === user.id));
     setAttempts(await Storage.getAttempts());
   };
   const handleDelete = (e, id) => {
@@ -89,7 +90,7 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
           <p className="text-slate-500 mt-1">Monitor, create and manage student examinations</p>
         </div>
         <button
-    onClick={onCreateExam}
+    onClick={() => onCreateExam()}
     className="w-full sm:w-auto bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center justify-center shadow-lg shadow-indigo-100"
   >
           <Plus className="mr-2 h-5 w-5" />
@@ -106,6 +107,7 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
     const endTime = new Date(startTime.getTime() + totalDuration * 6e4);
     const isLive = now >= startTime && now <= endTime && !exam.isStopped;
     const hasEnded = now > endTime || exam.isStopped;
+    const isUpcoming = now < startTime && !exam.isStopped;
     return <div
       key={exam.id}
       className="bg-white rounded-2xl p-6 border border-slate-200 hover:shadow-xl hover:border-indigo-100 transition-all group flex flex-col h-full relative"
@@ -156,6 +158,18 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
     >
                         <StopCircle className="h-5 w-5" />
                       </button>}
+                    {isUpcoming && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditExam(exam);
+                        }}
+                        className="bg-indigo-50 text-indigo-600 p-2 rounded-lg hover:bg-indigo-600 hover:text-white transition-all shadow-sm flex items-center group/duplicate"
+                        title="Edit Exam"
+                      >
+                        <AlertTriangle className="h-4 w-4" /> {/* Should use a better icon like Edit/Pencil, but using what's imported */}
+                      </button>
+                    )}
                     {hasEnded && (
                       <button
                         onClick={(e) => {

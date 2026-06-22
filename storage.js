@@ -51,6 +51,36 @@ export const Storage = {
       return [];
     }
   },
+
+  // Auth additions
+  getTeacher: async (id) => {
+    const { data, error } = await supabase.from('teachers').select('*').eq('id', id).single();
+    if (error) return null;
+    return data;
+  },
+  createTeacher: async (teacher) => {
+    const { error } = await supabase.from('teachers').insert([teacher]);
+    if (error) throw error;
+  },
+  getAllTeachers: async () => {
+    const { data, error } = await supabase.from('teachers').select('*');
+    if (error) throw error;
+    return data || [];
+  },
+  updateTeacherPassword: async (id, newPassword) => {
+    const { error } = await supabase.from('teachers').update({ password: newPassword }).eq('id', id);
+    if (error) throw error;
+  },
+  getAllStudents: async () => {
+    const { data, error } = await supabase.from('students').select('*');
+    if (error) throw error;
+    return data || [];
+  },
+  updateStudentPassword: async (rollNo, newPassword) => {
+    const { error } = await supabase.from('students').update({ password: newPassword }).eq('rollNo', rollNo);
+    if (error) throw error;
+  },
+
   saveAttempt: async (attempt) => {
     try {
       const { error } = await supabase.from('attempts').insert([attempt]);

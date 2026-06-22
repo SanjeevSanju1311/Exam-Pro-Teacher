@@ -4,6 +4,7 @@ import Login from "./views/Login";
 import TeacherDashboard from "./views/TeacherDashboard";
 import ExamCreator from "./views/ExamCreator";
 import TeacherAnalytics from "./views/TeacherAnalytics";
+import AdminDashboard from "./views/AdminDashboard";
 import Navbar from "./components/Navbar";
 
 const App = () => {
@@ -22,6 +23,12 @@ const App = () => {
   }, []);
 
   const handleLogin = (name, role, rollNo, department) => {
+    if (role === "ADMIN") {
+      const adminUser = { id: "admin", name: "Administrator", role: "ADMIN" };
+      setUser(adminUser);
+      Storage.setCurrentUser(adminUser);
+      return;
+    }
     const id = name.trim().toLowerCase() + "_teacher";
     const newUser = { id, name, role: "TEACHER" };
     setUser(newUser);
@@ -38,6 +45,17 @@ const App = () => {
     return <Login onLogin={handleLogin} isTeacherOnly={true} />;
   }
 
+  if (user.role === "ADMIN") {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <Navbar user={user} onLogout={handleLogout} onHome={() => setView("dashboard")} />
+        <main className="max-w-7xl mx-auto px-4 py-8">
+          <AdminDashboard />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar user={user} onLogout={handleLogout} onHome={() => setView("dashboard")} />
@@ -45,8 +63,13 @@ const App = () => {
       <main className="max-w-7xl mx-auto px-4 py-8">
         {view === "dashboard" && (
           <TeacherDashboard
+            user={user}
             onCreateExam={(initialData = null) => {
-              setExamToDuplicate(initialData);
+              setExamToDuplicate({ data: initialData, isEdit: false });
+              setView("create-exam");
+            }}
+            onEditExam={(exam) => {
+              setExamToDuplicate({ data: exam, isEdit: true });
               setView("create-exam");
             }}
             onViewAnalytics={(exam) => {
@@ -58,7 +81,8 @@ const App = () => {
 
         {view === "create-exam" && (
           <ExamCreator
-            initialData={examToDuplicate}
+            initialData={examToDuplicate?.data}
+            isEdit={examToDuplicate?.isEdit}
             onCancel={() => {
               setExamToDuplicate(null);
               setView("dashboard");
