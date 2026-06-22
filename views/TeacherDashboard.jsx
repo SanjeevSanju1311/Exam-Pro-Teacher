@@ -138,7 +138,8 @@ const TeacherDashboard = ({ onCreateExam, onViewAnalytics }) => {
                   </div>
                   <div className="flex items-center text-xs text-slate-600 font-medium">
                     <Clock className="h-3.5 w-3.5 mr-2 text-indigo-500" />
-                    {exam.durationMinutes} Minutes Session
+                    {exam.durationMinutes + (exam.bonusTimeMinutes || 0)} Minutes Session
+                    {exam.bonusTimeMinutes > 0 && <span className="ml-2 text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-bold">+{exam.bonusTimeMinutes}m Bonus</span>}
                   </div>
                 </div>
 

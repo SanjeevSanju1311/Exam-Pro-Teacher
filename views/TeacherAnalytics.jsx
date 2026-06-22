@@ -175,7 +175,15 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
             <ArrowLeft className="h-4 w-4 mr-2" /> Back to Dashboard
           </button>
           <h1 className="text-3xl font-bold text-slate-900">Analytics: {exam.title}</h1>
-          <p className="text-slate-500">Comprehensive overview of student performance</p>
+          <p className="text-slate-500 flex items-center mt-1">
+            Comprehensive overview of student performance
+            {exam.bonusTimeMinutes > 0 && (
+              <span className="ml-3 text-xs font-bold bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-full flex items-center">
+                <Timer className="w-3 h-3 mr-1" />
+                +{exam.bonusTimeMinutes}m Bonus Added
+              </span>
+            )}
+          </p>
         </div>
         <div className="flex gap-3">
           {exam.status !== "COMPLETED" && !exam.isStopped && (

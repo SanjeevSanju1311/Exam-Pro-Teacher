@@ -68,6 +68,7 @@ const ExamCreator = ({ onCancel, onSave, initialData }) => {
       description,
       startTime: new Date(startTime).toISOString(),
       durationMinutes: parseInt(duration, 10),
+      bonusTimeMinutes: 0,
       passPercentage: parseInt(passPercentage, 10),
       departments,
       requirePasscode,
