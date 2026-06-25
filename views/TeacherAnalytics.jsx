@@ -60,6 +60,49 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
       const indices = ans;
       return <span>{indices.map((i) => q.options[i]).join(", ")}</span>;
     }
+    if (q.type === "CODING") {
+      const codeData = typeof ans === 'object' ? ans : { code: ans, testResults: [] };
+      return (
+        <div className="space-y-4">
+          <div className="bg-slate-900 text-green-400 p-3 rounded-lg font-mono text-xs whitespace-pre-wrap overflow-x-auto">
+            {codeData.code || "No code submitted"}
+          </div>
+          {codeData.testResults && codeData.testResults.length > 0 && (
+            <div className="space-y-2 mt-4">
+              <h5 className="text-xs font-bold text-slate-500 uppercase">Test Case Results</h5>
+              {codeData.testResults.map((tr, idx) => (
+                <div key={idx} className={`p-3 rounded-lg border ${tr.passed ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}`}>
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-xs font-bold text-slate-700">Test Case {idx + 1}</span>
+                    <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${tr.passed ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800'}`}>
+                      {tr.passed ? 'Passed' : 'Failed'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="font-bold text-slate-500">Inputs:</span>
+                      <div className="font-mono bg-white p-1 rounded mt-1 overflow-x-auto whitespace-pre-wrap max-h-20">
+                        {q.functionSignature?.parameters ? 
+                           q.functionSignature.parameters.map(p => `${p.name} = ${tr.args?.[p.name] || "null"}`).join("\n") 
+                           : tr.input || "(None)"}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-500">Expected:</span>
+                      <div className="font-mono bg-white p-1 rounded mt-1 overflow-x-auto whitespace-pre-wrap max-h-20">{tr.expectedOutput || "(None)"}</div>
+                    </div>
+                    <div className="col-span-2">
+                      <span className={`font-bold ${tr.passed ? 'text-green-600' : 'text-red-600'}`}>{tr.isError ? "Error Message:" : "Output:"}</span>
+                      <div className="font-mono bg-white p-1 rounded mt-1 overflow-x-auto whitespace-pre-wrap max-h-32">{tr.output || "(None)"}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
     return <span>{ans.toString()}</span>;
   };
   const renderCorrectAnswer = (q) => {
@@ -72,6 +115,20 @@ const TeacherAnalytics = ({ exam: initialExam, attempts: initialAttempts, onBack
     }
     if (q.type === "SHORT_ANSWER" || q.type === "LONG_ANSWER") {
       return <span>{q.correctAnswer || q.correctAnswerText || "Subjective / Manually Evaluated"}</span>;
+    }
+    if (q.type === "CODING") {
+      return (
+        <div className="space-y-2">
+          <p className="text-sm font-bold text-slate-600">Expected Test Cases:</p>
+          {(q.testCases || []).map((tc, idx) => (
+            <div key={idx} className="bg-slate-50 p-2 rounded border border-slate-200 text-xs font-mono">
+              <div className="mb-1"><span className="font-bold text-slate-400">Input:</span> <br/>{tc.input || "(None)"}</div>
+              <div><span className="font-bold text-slate-400">Output:</span> <br/>{tc.expectedOutput || "(None)"}</div>
+              {tc.isHidden && <div className="text-[10px] text-indigo-500 mt-1 font-bold">Hidden from student</div>}
+            </div>
+          ))}
+        </div>
+      );
     }
     return <span className="text-slate-400 italic">No Answer Specified</span>;
   };

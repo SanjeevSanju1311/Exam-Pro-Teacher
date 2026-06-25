@@ -30,6 +30,9 @@ const ExamCreator = ({ onCancel, onSave, initialData, isEdit }) => {
       correctOptionIndex: 0,
       correctOptionsIndices: [],
       correctAnswerText: "",
+      languages: ["javascript", "python", "cpp", "java"],
+      starterCode: "",
+      testCases: [{ input: "", expectedOutput: "", isHidden: false }],
       marks: 1,
       negativeMarks: 0
     };
@@ -298,6 +301,7 @@ const ExamCreator = ({ onCancel, onSave, initialData, isEdit }) => {
                     <option value="DROPDOWN">Dropdown</option>
                     <option value="SHORT_ANSWER">Short Answer</option>
                     <option value="LONG_ANSWER">Long Answer</option>
+                    <option value="CODING">Coding Challenge</option>
                   </select>
                 </div>
                 <button
@@ -381,6 +385,162 @@ const ExamCreator = ({ onCancel, onSave, initialData, isEdit }) => {
                       placeholder="Teacher's Reference Answer (Optional)"
                     />
                   </div>}
+
+                {q.type === "CODING" && (
+                  <div className="space-y-4 border border-slate-200 p-4 rounded-xl">
+                    <div className="flex flex-col gap-2">
+                       <label className="text-sm font-bold text-slate-700">Allowed Languages</label>
+                       <div className="flex flex-wrap gap-4 mt-1">
+                         {['javascript', 'python', 'c', 'cpp', 'java'].map(lang => {
+                           const isChecked = (q.languages || ["javascript", "python", "cpp", "java"]).includes(lang);
+                           const displayLang = lang === 'cpp' ? 'C++' : (lang === 'c' ? 'C' : lang);
+                           return (
+                             <label key={lang} className="flex items-center space-x-2 cursor-pointer bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 hover:border-indigo-300 transition-colors">
+                               <input 
+                                 type="checkbox" 
+                                 checked={isChecked}
+                                 onChange={(e) => {
+                                   const currentLangs = q.languages || ["javascript", "python", "cpp", "java"];
+                                   if (e.target.checked) updateQuestion(q.id, { languages: [...currentLangs, lang] });
+                                   else updateQuestion(q.id, { languages: currentLangs.filter(l => l !== lang) });
+                                 }}
+                                 className="w-4 h-4 text-indigo-600 focus:ring-indigo-500 rounded border-slate-300"
+                               />
+                               <span className="text-sm font-bold text-slate-600 uppercase tracking-wider">{displayLang}</span>
+                             </label>
+                           );
+                         })}
+                       </div>
+                    </div>
+                    <div className="flex flex-col gap-3 mt-4">
+                       <label className="text-sm font-bold text-slate-700">Function Signature Builder</label>
+                       <div className="flex gap-4">
+                         <div className="flex-1">
+                           <label className="text-xs font-bold text-slate-500 uppercase">Function Name</label>
+                           <input type="text" placeholder="e.g. twoSum" 
+                             value={q.functionSignature?.name || ""} 
+                             onChange={(e) => updateQuestion(q.id, { functionSignature: { ...(q.functionSignature || {}), name: e.target.value } })} 
+                             className="w-full mt-1 px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-mono"
+                           />
+                         </div>
+                         <div className="flex-1">
+                           <label className="text-xs font-bold text-slate-500 uppercase">Return Type</label>
+                           <select 
+                             value={q.functionSignature?.returnType || "Integer"} 
+                             onChange={(e) => updateQuestion(q.id, { functionSignature: { ...(q.functionSignature || {}), returnType: e.target.value } })}
+                             className="w-full mt-1 px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-mono"
+                           >
+                             {["Integer", "Long", "Float/Double", "String", "Boolean", "Character", "Integer Array", "String Array", "Character Array", "2D Integer Array (Matrix)", "2D String Array"].map(t => <option key={t} value={t}>{t}</option>)}
+                           </select>
+                         </div>
+                       </div>
+                       
+                       <div className="space-y-2 mt-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                         <label className="text-xs font-bold text-slate-500 uppercase">Parameters</label>
+                         {(q.functionSignature?.parameters || []).map((p, pIdx) => (
+                            <div key={pIdx} className="flex gap-2 items-center">
+                              <input type="text" placeholder="Param Name (e.g. nums)" 
+                                value={p.name} 
+                                onChange={(e) => {
+                                   const newParams = [...(q.functionSignature?.parameters || [])];
+                                   newParams[pIdx].name = e.target.value;
+                                   updateQuestion(q.id, { functionSignature: { ...(q.functionSignature || {}), parameters: newParams } });
+                                }}
+                                className="flex-1 px-2 py-1.5 bg-white border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-mono"
+                              />
+                              <select 
+                                value={p.type} 
+                                onChange={(e) => {
+                                   const newParams = [...(q.functionSignature?.parameters || [])];
+                                   newParams[pIdx].type = e.target.value;
+                                   updateQuestion(q.id, { functionSignature: { ...(q.functionSignature || {}), parameters: newParams } });
+                                }}
+                                className="flex-1 px-2 py-1.5 bg-white border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-mono"
+                              >
+                                {["Integer", "Long", "Float/Double", "String", "Boolean", "Character", "Integer Array", "String Array", "Character Array", "2D Integer Array (Matrix)", "2D String Array"].map(t => <option key={t} value={t}>{t}</option>)}
+                              </select>
+                              <button type="button" onClick={() => {
+                                 const newParams = (q.functionSignature?.parameters || []).filter((_, i) => i !== pIdx);
+                                 updateQuestion(q.id, { functionSignature: { ...(q.functionSignature || {}), parameters: newParams } });
+                              }} className="text-red-500 font-bold hover:text-red-700 px-2 py-1">✕</button>
+                            </div>
+                         ))}
+                         <button type="button" onClick={() => {
+                            const newParams = [...(q.functionSignature?.parameters || []), { name: "", type: "Integer" }];
+                            updateQuestion(q.id, { functionSignature: { ...(q.functionSignature || {}), parameters: newParams } });
+                         }} className="text-[10px] uppercase tracking-wider bg-indigo-100 text-indigo-700 px-2 py-1.5 rounded font-bold hover:bg-indigo-200 transition-colors mt-2">
+                            + Add Parameter
+                         </button>
+                       </div>
+                    </div>
+
+                    <div className="mt-6">
+                       <div className="flex justify-between items-center mb-2">
+                         <label className="text-sm font-bold text-slate-700">Test Cases</label>
+                         <span className="text-[10px] text-slate-400 font-bold uppercase">Format arrays like [1, 2, 3] or [[1,2], [3,4]]</span>
+                       </div>
+                       {(q.testCases || []).map((tc, tcIdx) => (
+                         <div key={tcIdx} className="bg-slate-50 p-3 rounded-lg mb-2 relative border border-slate-200">
+                            <button type="button" onClick={() => {
+                              const newTestCases = q.testCases.filter((_, i) => i !== tcIdx);
+                              updateQuestion(q.id, { testCases: newTestCases });
+                            }} className="absolute top-2 right-2 text-red-500 font-bold hover:text-red-700 transition-colors">✕</button>
+                            
+                            <div className="mt-2 space-y-3">
+                               <div className="space-y-2 border-b border-slate-200 pb-3">
+                                 <label className="text-xs text-slate-500 font-bold uppercase">Inputs</label>
+                                 {(q.functionSignature?.parameters || []).map((p, pIdx) => (
+                                    <div key={pIdx} className="flex gap-2 items-center">
+                                      <span className="w-32 text-xs font-mono font-bold text-slate-700 truncate text-right">{p.name} ({p.type}):</span>
+                                      <input type="text" 
+                                        value={tc.args?.[p.name] || ""} 
+                                        onChange={(e) => {
+                                           const newTestCases = [...q.testCases];
+                                           newTestCases[tcIdx].args = { ...(newTestCases[tcIdx].args || {}), [p.name]: e.target.value };
+                                           updateQuestion(q.id, { testCases: newTestCases });
+                                        }} 
+                                        className="flex-1 text-xs font-mono p-1.5 border border-slate-300 rounded focus:ring-1 focus:ring-indigo-500 outline-none" 
+                                        placeholder={`Value for ${p.name}`}
+                                      />
+                                    </div>
+                                 ))}
+                                 {(!q.functionSignature?.parameters || q.functionSignature.parameters.length === 0) && (
+                                    <div className="text-xs text-amber-600 font-bold">Please add parameters in the Function Builder first.</div>
+                                 )}
+                               </div>
+                               <div>
+                                 <label className="text-xs text-slate-500 font-bold uppercase">Expected Output ({q.functionSignature?.returnType || "Integer"})</label>
+                                 <input type="text" 
+                                   value={tc.expectedOutput} 
+                                   onChange={(e) => {
+                                      const newTestCases = [...q.testCases];
+                                      newTestCases[tcIdx].expectedOutput = e.target.value;
+                                      updateQuestion(q.id, { testCases: newTestCases });
+                                   }} 
+                                   className="w-full text-xs font-mono p-1.5 border border-slate-300 rounded focus:ring-1 focus:ring-indigo-500 outline-none mt-1" 
+                                   placeholder="Expected return value"
+                                 />
+                               </div>
+                            </div>
+                            <div className="mt-3 flex items-center">
+                               <input type="checkbox" checked={tc.isHidden} onChange={(e) => {
+                                    const newTestCases = [...q.testCases];
+                                    newTestCases[tcIdx].isHidden = e.target.checked;
+                                    updateQuestion(q.id, { testCases: newTestCases });
+                               }} className="mr-2 w-4 h-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded cursor-pointer" />
+                               <span className="text-xs text-slate-600 font-bold cursor-pointer">Hidden Test Case (Used for final grading only)</span>
+                            </div>
+                         </div>
+                       ))}
+                       <button type="button" onClick={() => {
+                         const newTestCases = [...(q.testCases || []), { args: {}, expectedOutput: "", isHidden: false }];
+                         updateQuestion(q.id, { testCases: newTestCases });
+                       }} className="text-xs bg-indigo-100 text-indigo-700 px-3 py-2 rounded-lg font-bold hover:bg-indigo-200 transition-colors w-full mt-2 border border-indigo-200">
+                         + Add Test Case
+                       </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-8 pt-6 border-t border-slate-100">
                   <div className="flex items-center space-x-3 bg-slate-50 px-4 py-2 rounded-xl border border-slate-100">
